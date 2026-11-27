@@ -262,7 +262,10 @@ The checker then **samples in both directions**:
   that no longer load are reported as stale tracker rows, not missing
   documents. On Solr, present items are also compared with the document's
   write time: content changed more than a minute after its document was
-  written, while the tracker calls it indexed, is reported as outdated.
+  written, and after the tracker last heard of a change, while the tracker
+  calls it indexed, is reported as outdated. Search API Solr stamps a
+  document with the time its indexing run started, so an edit made during a
+  long run is not mistaken for one made behind Drupal's back.
 - *Backend → content*: random documents are checked against the datasources
   and the tracker. Items that no longer load are orphans; items that exist
   but are not tracked are "untracked".

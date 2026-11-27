@@ -203,11 +203,18 @@ class ItemSampler {
     if ($times === NULL) {
       return NULL;
     }
+    // A backend may stamp a document with the time its indexing run started
+    // (Search API Solr uses the request time), so content edited while a
+    // long Drush or cron run was going looks newer than its document. The
+    // tracker heard of that edit, though: only a change newer than both was
+    // made behind Drupal's back.
+    $tracked = $this->trackerStatistics->changedTimes($index, array_keys($times)) ?? [];
     $outdated = [];
     [$loaded] = $this->load($index, array_keys($times));
     foreach ($loaded as $item_id => $object) {
       $entity = $object->getValue();
-      if ($entity instanceof EntityChangedInterface && $entity->getChangedTime() > $times[$item_id] + static::OUTDATED_GRACE) {
+      $reference = max($times[$item_id], $tracked[$item_id] ?? 0);
+      if ($entity instanceof EntityChangedInterface && $entity->getChangedTime() > $reference + static::OUTDATED_GRACE) {
         $outdated[] = (string) $item_id;
       }
     }

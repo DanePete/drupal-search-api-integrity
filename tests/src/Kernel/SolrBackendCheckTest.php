@@ -18,6 +18,7 @@ use Drupal\Tests\search_api_integrity\Traits\SolrCollectionTrait;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use Symfony\Component\HttpFoundation\Request;
 
 /**
  * Reproduces each failure mode against a real SolrCloud collection.
@@ -84,9 +85,57 @@ class SolrBackendCheckTest extends IntegrityKernelTestBase {
    * Indexes everything and commits.
    */
   protected function indexAndCommit(): int {
+    // Indexing runs in a later request than the edits, as cron or Drush
+    // does. The test entity type stamps saves with the wall clock, which a
+    // slow run carries well past the request time Solr stamps documents with.
+    $this->startRequest(time());
     $count = $this->indexAll($this->reloadIndex());
     $this->solrCommit($this->collection);
     return $count;
+  }
+
+  /**
+   * Makes the request time a given moment, as a new request would.
+   */
+  protected function startRequest(int $time): void {
+    $stack = $this->container()->get('request_stack');
+    $request = Request::create('/');
+    $request->server->set('REQUEST_TIME', $time);
+    // The test's teardown reads the session from the current request.
+    $current = $stack->getCurrentRequest();
+    if ($current !== NULL && $current->hasSession()) {
+      $request->setSession($current->getSession());
+    }
+    $stack->push($request);
+  }
+
+  /**
+   * Content edited during a long indexing run is not called outdated.
+   *
+   * Search API Solr stamps every document with the time its indexing run
+   * started, so content edited while a long run was going looks newer than
+   * its document. The tracker heard of that edit, unlike a direct database
+   * update (see testOutdatedDocumentAfterDirectUpdate).
+   */
+  public function testEditDuringLongRunIsNotOutdated(): void {
+    $ids = $this->createEntities(3);
+    $start = time();
+    $this->startRequest($start);
+    $this->indexAll($this->reloadIndex());
+    $this->solrCommit($this->collection);
+    $this->assertNull($this->check($this->index)->getFinding('items_outdated'));
+
+    // An hour into a long run, an editor saves item 1 in their own request.
+    $this->startRequest($start + 3600);
+    $entity = $this->loadEntity($ids[0]);
+    // A second past the request time: the test entity type swaps a changed
+    // time equal to it for the wall clock.
+    $entity->setName('Northwind item 1, edited')->setChangedTime($start + 3601)->save();
+    // The long run, still on its own request time, indexes the edit.
+    $this->container()->get('request_stack')->pop();
+    $this->assertSame(1, $this->indexAll($this->reloadIndex()));
+    $this->solrCommit($this->collection);
+    $this->assertNull($this->check($this->index)->getFinding('items_outdated'), 'An edit Search API tracked is not outdated.');
   }
 
   /**

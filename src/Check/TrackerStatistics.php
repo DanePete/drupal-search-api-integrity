@@ -132,6 +132,35 @@ class TrackerStatistics {
   }
 
   /**
+   * Returns when the tracker last heard of a change to each item.
+   *
+   * @param \Drupal\search_api\IndexInterface $index
+   *   The index.
+   * @param list<string> $item_ids
+   *   Item IDs.
+   *
+   * @return array<string, int>|null
+   *   Unix timestamps keyed by item ID, for the tracked items among them, or
+   *   NULL when the tracker table cannot be read.
+   */
+  public function changedTimes(IndexInterface $index, array $item_ids): ?array {
+    if (!$this->isReadable($index)) {
+      return NULL;
+    }
+    $times = [];
+    foreach (array_chunk(array_values($item_ids), 500) as $chunk) {
+      $select = $this->select($index);
+      assert($select !== NULL);
+      $select->fields('sai', ['item_id', 'changed']);
+      $select->condition('sai.item_id', $chunk, 'IN');
+      foreach ($select->execute()?->fetchAllKeyed() ?? [] as $id => $changed) {
+        $times[(string) $id] = (int) $changed;
+      }
+    }
+    return $times;
+  }
+
+  /**
    * Reads one page of the item IDs marked as indexed, ordered by ID.
    */
   public function scanIndexed(IndexInterface $index, ?string $cursor, int $limit): ScanPage {
