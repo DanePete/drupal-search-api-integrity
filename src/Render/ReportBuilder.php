@@ -527,8 +527,9 @@ class ReportBuilder {
    * How long ago a time was, as text.
    */
   protected function interval(int $time): string {
+    // Documented as a string, but returned as translatable markup.
     $diff = $this->dateFormatter->formatTimeDiffSince($time);
-    return $diff instanceof FormattedDateDiff ? $diff->getString() : $diff;
+    return $diff instanceof FormattedDateDiff ? $diff->getString() : (string) $diff;
   }
 
 }

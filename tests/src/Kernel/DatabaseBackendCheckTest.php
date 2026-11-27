@@ -376,7 +376,7 @@ class DatabaseBackendCheckTest extends IntegrityKernelTestBase {
     $gap = $this->finding($report, 'count_gap');
     $this->assertSame(Severity::Warning, $gap->severity);
     $this->assertStringContainsString('fewer documents for this site than the tracker marks as indexed: 2 against', (string) $gap->message);
-    $this->assertStringContainsString('18 fewer', (string) $gap->message);
+    $this->assertStringContainsString('18 short', (string) $gap->message);
     $this->assertSame(['indexed' => 20, 'current' => 2], $gap->details);
     $this->assertTrue($report->severity()->atLeast(Severity::Warning), 'Never green.');
     // And sampling, when on, still names the missing items themselves.
