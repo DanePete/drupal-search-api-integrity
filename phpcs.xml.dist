@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ruleset name="search_api_integrity">
+  <description>PHP CodeSniffer configuration for the Search API Integrity module.</description>
+  <rule ref="Drupal"/>
+  <rule ref="DrupalPractice"/>
+  <arg name="extensions" value="css,engine,inc,info,install,md,module,php,profile,test,theme,txt,yml"/>
+</ruleset>

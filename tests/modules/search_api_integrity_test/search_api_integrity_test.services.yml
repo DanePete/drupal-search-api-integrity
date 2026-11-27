@@ -1,0 +1,6 @@
+services:
+  search_api_integrity_test.subscriber:
+    class: Drupal\search_api_integrity_test\EventSubscriber\TestSubscriber
+    arguments: ['@state']
+    tags:
+      - { name: event_subscriber }

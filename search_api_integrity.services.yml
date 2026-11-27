@@ -1,0 +1,49 @@
+services:
+  logger.channel.search_api_integrity:
+    parent: logger.channel_base
+    arguments: ['search_api_integrity']
+
+  plugin.manager.search_api_integrity.inspector:
+    class: Drupal\search_api_integrity\Inspector\InspectorManager
+    arguments: ['@container.namespaces', '@cache.discovery', '@module_handler']
+  Drupal\search_api_integrity\Inspector\InspectorManager: '@plugin.manager.search_api_integrity.inspector'
+
+  search_api_integrity.tracker_statistics:
+    class: Drupal\search_api_integrity\Check\TrackerStatistics
+    autowire: true
+  Drupal\search_api_integrity\Check\TrackerStatistics: '@search_api_integrity.tracker_statistics'
+
+  search_api_integrity.content_counter:
+    class: Drupal\search_api_integrity\Check\ContentCounter
+    autowire: true
+  Drupal\search_api_integrity\Check\ContentCounter: '@search_api_integrity.content_counter'
+
+  search_api_integrity.item_sampler:
+    class: Drupal\search_api_integrity\Check\ItemSampler
+    autowire: true
+  Drupal\search_api_integrity\Check\ItemSampler: '@search_api_integrity.item_sampler'
+
+  search_api_integrity.fingerprint:
+    class: Drupal\search_api_integrity\Report\EnvironmentFingerprint
+    autowire: true
+  Drupal\search_api_integrity\Report\EnvironmentFingerprint: '@search_api_integrity.fingerprint'
+
+  search_api_integrity.report_store:
+    class: Drupal\search_api_integrity\Report\ReportStore
+    autowire: true
+  Drupal\search_api_integrity\Report\ReportStore: '@search_api_integrity.report_store'
+
+  search_api_integrity.checker:
+    class: Drupal\search_api_integrity\Check\IntegrityChecker
+    autowire: true
+  Drupal\search_api_integrity\Check\IntegrityChecker: '@search_api_integrity.checker'
+
+  search_api_integrity.repair_manager:
+    class: Drupal\search_api_integrity\Repair\RepairManager
+    autowire: true
+  Drupal\search_api_integrity\Repair\RepairManager: '@search_api_integrity.repair_manager'
+
+  search_api_integrity.report_builder:
+    class: Drupal\search_api_integrity\Render\ReportBuilder
+    autowire: true
+  Drupal\search_api_integrity\Render\ReportBuilder: '@search_api_integrity.report_builder'

@@ -1,0 +1,9 @@
+view search api integrity:
+  title: 'View Search API integrity reports'
+  description: 'Check search indexes against their backends and see the results, including site hashes and backend addresses. Users with "Administer Search API" can do this too.'
+  restrict access: true
+
+repair search api integrity:
+  title: 'Repair search indexes'
+  description: 'Delete stale and orphaned documents from search backends and queue items for reindexing. Users with "Administer Search API" can do this too.'
+  restrict access: true

@@ -1,0 +1,8 @@
+name: 'Search API Integrity'
+type: module
+description: 'Checks that each Search API index really holds what its tracker reports, and repairs drift safely.'
+package: Search
+core_version_requirement: ^11.3 || ^12
+configure: search_api_integrity.settings
+dependencies:
+  - search_api:search_api

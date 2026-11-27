@@ -1,0 +1,5 @@
+search_api_integrity.overview:
+  route_name: search_api_integrity.overview
+  title: 'Check integrity'
+  appears_on:
+    - search_api.overview

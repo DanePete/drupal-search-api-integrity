@@ -1,0 +1,7 @@
+sample_size: 200
+tolerance: 1.0
+cron_interval: 3600
+stalled_after: 86400
+status_report_live_limit: 5
+stale_hash_grace: 86400
+trusted_site_hashes: []

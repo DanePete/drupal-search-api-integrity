@@ -1,0 +1,20 @@
+# Level 8 with phpstan-drupal and the deprecation rules (both loaded by
+# phpstan/extension-installer), with no baseline.
+parameters:
+  level: 8
+  paths:
+    - .
+  fileExtensions:
+    - php
+    - module
+    - inc
+    - install
+    - theme
+    - profile
+  reportUnmatchedIgnoredErrors: true
+  # Values typed only by PHPDoc (config arrays, backend responses) are checked
+  # at runtime anyway; do not report those checks as redundant.
+  treatPhpDocTypesAsCertain: false
+  ignoreErrors:
+    # new static() is a Drupal convention for create() factories.
+    - '#^Unsafe usage of new static#'

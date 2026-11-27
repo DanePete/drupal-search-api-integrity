@@ -1,0 +1,59 @@
+################
+# GitLabCI template for Drupal projects.
+#
+# This template is designed to give any Contrib maintainer everything they need to test, without requiring modification.
+# It is also designed to keep up to date with Core Development automatically through the use of include files that can be centrally maintained.
+# As long as you include the project, ref and three files below, any future updates added by the Drupal Association will be used in your
+# pipelines automatically. However, you can modify this template if you have additional needs for your project.
+# The full documentation is on https://project.pages.drupalcode.org/gitlab_templates/
+################
+
+# For information on alternative values for 'ref' see https://project.pages.drupalcode.org/gitlab_templates/info/templates-version/
+# To test a Drupal 7 project, change the first include filename from .main.yml to .main-d7.yml
+include:
+  - project: $_GITLAB_TEMPLATES_REPO
+    ref: $_GITLAB_TEMPLATES_REF
+    file:
+      - '/includes/include.drupalci.main.yml'
+      - '/includes/include.drupalci.variables.yml'
+      - '/includes/include.drupalci.workflows.yml'
+#
+################
+# Pipeline configuration variables are defined with default values and descriptions in the file
+# https://git.drupalcode.org/project/gitlab_templates/-/blob/main/includes/include.drupalci.variables.yml
+# The variables below opt in to testing on the next major, the previous minor and the highest PHP version.
+################
+variables:
+  OPT_IN_TEST_NEXT_MAJOR: '1'
+  OPT_IN_TEST_PREVIOUS_MINOR: '1'
+  OPT_IN_TEST_MAX_PHP: '1'
+
+
+################
+# The default phpunit job runs on MySQL. The module only uses the database
+# API, so it also runs on the other databases Drupal core supports; these
+# jobs repeat the tests on each. _TARGET_DB_TYPE and _TARGET_DB_VERSION pick
+# the database image (see includes/include.drupalci.hidden-variables.yml).
+################
+phpunit (MariaDB):
+  extends: phpunit
+  variables:
+    _TARGET_DB_TYPE: 'mariadb'
+    _TARGET_DB_VERSION: $CORE_MARIADB_MIN_TEST_DEFAULT
+
+phpunit (PostgreSQL):
+  extends: phpunit
+  variables:
+    _TARGET_DB_TYPE: $POSTGRESQL
+    _TARGET_DB_VERSION: $CORE_PGSQL_MIN
+
+phpunit (SQLite):
+  extends: phpunit
+  variables:
+    _TARGET_DB_TYPE: $SQLITE
+    _TARGET_DB_VERSION: $CORE_SQLITE_MIN
+
+# The Solr-backed tests need a SolrCloud node; without one they are skipped
+# with a message. To run them in CI, add a Solr 9 service in cloud mode with
+# the alias "solr" to the phpunit job and set SEARCH_API_INTEGRITY_SOLR_URL,
+# e.g. "http://solr:8983" (credentials go in the URL: http://user:pass@solr:8983).

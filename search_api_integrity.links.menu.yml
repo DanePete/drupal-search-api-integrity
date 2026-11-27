@@ -1,0 +1,6 @@
+search_api_integrity.overview:
+  title: 'Search API integrity'
+  description: 'Check that search indexes really hold what Search API reports, and repair drift.'
+  route_name: search_api_integrity.overview
+  parent: system.admin_config_search
+  weight: 1

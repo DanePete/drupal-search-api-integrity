@@ -1,0 +1,58 @@
+search_api_integrity.overview:
+  path: '/admin/config/search/search-api/integrity'
+  defaults:
+    _controller: '\Drupal\search_api_integrity\Controller\IntegrityReportController::overview'
+    _title: 'Search API integrity'
+  requirements:
+    _permission: 'view search api integrity+administer search_api'
+
+search_api_integrity.settings:
+  path: '/admin/config/search/search-api/integrity/settings'
+  defaults:
+    _form: '\Drupal\search_api_integrity\Form\SettingsForm'
+    _title: 'Search API integrity settings'
+  requirements:
+    _permission: 'administer search_api'
+
+search_api_integrity.index:
+  path: '/admin/config/search/search-api/index/{search_api_index}/integrity'
+  defaults:
+    _controller: '\Drupal\search_api_integrity\Controller\IntegrityReportController::index'
+    _title_callback: '\Drupal\search_api_integrity\Controller\IntegrityReportController::indexTitle'
+  requirements:
+    _permission: 'view search api integrity+administer search_api'
+  options:
+    parameters:
+      search_api_index:
+        type: 'entity:search_api_index'
+        # Check the effective configuration, e.g. a Solr connection that
+        # settings.php overrides per environment.
+        with_config_overrides: TRUE
+
+search_api_integrity.delete_hash:
+  path: '/admin/config/search/search-api/index/{search_api_index}/integrity/delete-hash/{hash}'
+  defaults:
+    _form: '\Drupal\search_api_integrity\Form\DeleteHashConfirmForm'
+    _title: 'Delete stale documents'
+  requirements:
+    _permission: 'repair search api integrity+administer search_api'
+    hash: '[A-Za-z0-9_\-]+'
+  options:
+    parameters:
+      search_api_index:
+        type: 'entity:search_api_index'
+        with_config_overrides: TRUE
+
+search_api_integrity.repair:
+  path: '/admin/config/search/search-api/index/{search_api_index}/integrity/repair/{repair}'
+  defaults:
+    _form: '\Drupal\search_api_integrity\Form\RepairConfirmForm'
+    _title: 'Repair search index'
+  requirements:
+    _permission: 'repair search api integrity+administer search_api'
+    repair: 'reindex|requeue-missing|delete-orphans'
+  options:
+    parameters:
+      search_api_index:
+        type: 'entity:search_api_index'
+        with_config_overrides: TRUE

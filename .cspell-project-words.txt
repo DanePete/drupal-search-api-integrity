@@ -1,0 +1,14 @@
+Acquia
+Artikel
+configset
+configsets
+deadnorth
+Northwind
+pdate
+solrcloud
+Typesense
+unloadable
+unparseable
+unstored
+untracks
+Upsun

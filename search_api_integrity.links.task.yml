@@ -1,0 +1,16 @@
+search_api_integrity.index:
+  title: 'Integrity'
+  route_name: search_api_integrity.index
+  base_route: entity.search_api_index.canonical
+  weight: 40
+
+search_api_integrity.overview:
+  title: 'Report'
+  route_name: search_api_integrity.overview
+  base_route: search_api_integrity.overview
+
+search_api_integrity.settings:
+  title: 'Settings'
+  route_name: search_api_integrity.settings
+  base_route: search_api_integrity.overview
+  weight: 10

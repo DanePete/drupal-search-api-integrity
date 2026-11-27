@@ -1,0 +1,44 @@
+{
+    "name": "drupal/search_api_integrity",
+    "type": "drupal-module",
+    "description": "Checks that every Search API index really holds what its tracker claims: stale site-hash documents, empty or lagging backends, orphaned documents, Solr schema conflicts and unreachable servers. Scoped repairs, a status report entry, and a Drush check with JSON output and exit codes for deploy pipelines.",
+    "keywords": [
+        "Drupal",
+        "search_api",
+        "solr",
+        "search",
+        "monitoring"
+    ],
+    "license": "GPL-2.0-or-later",
+    "homepage": "https://www.drupal.org/project/search_api_integrity",
+    "authors": [
+        {
+            "name": "Dead North",
+            "homepage": "https://deadnorth.io",
+            "role": "Maintainer"
+        }
+    ],
+    "funding": [
+        {
+            "type": "buymeacoffee",
+            "url": "https://buymeacoffee.com/danepetersen"
+        }
+    ],
+    "support": {
+        "issues": "https://www.drupal.org/project/issues/search_api_integrity",
+        "source": "https://git.drupalcode.org/project/search_api_integrity"
+    },
+    "require": {
+        "php": ">=8.3",
+        "drupal/core": "^11.3 || ^12",
+        "drupal/search_api": "^1.40"
+    },
+    "require-dev": {
+        "drupal/search_api_solr": "^4.4",
+        "drush/drush": "^13 || ^14"
+    },
+    "suggest": {
+        "drupal/search_api_solr": "Adds the Solr inspector: per-site-hash document counts, stale-hash deletion, schema version and index-options conflict checks.",
+        "drush/drush": "Provides search-api-integrity:check (JSON output, non-zero exit code) and search-api-integrity:repair for deploy and post-clone scripts."
+    }
+}
