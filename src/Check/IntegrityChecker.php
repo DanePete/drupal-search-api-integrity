@@ -435,14 +435,16 @@ class IntegrityChecker {
       );
     }
 
+    $sample = NULL;
     if ($tracker && $tracker->indexed > 0 && $sample_size > 0) {
       $state->samples['missing'] = $sample = $this->sampler->sampleMissing($index, $inspector, $tracker->indexed, $sample_size);
       if ($sample) {
         $this->reportMissing($tracker, $current, $sample, $state, $tolerance, $recent_write);
       }
     }
-    elseif ($tracker && $tracker->indexed > 0) {
-      // Without sampling, counts are all there is. An empty backend is
+    if ($tracker && $tracker->indexed > 0 && !$sample) {
+      // Without a sample (sampling is off, or the tracker keeps no table to
+      // draw one from), counts are all there is. An empty backend is
       // unambiguous; a shortfall is not, because items the index's
       // processors exclude are tracked as indexed but never stored.
       $gap = $tracker->indexed - $current;
@@ -450,14 +452,17 @@ class IntegrityChecker {
         $state->findings[] = $this->backendEmptyFinding($tracker);
       }
       elseif ($gap > 0 && $this->exceeds($gap, $tracker->indexed, $tolerance)) {
+        $args = [
+          '@indexed' => $tracker->indexed,
+          '@current' => $current,
+          '@gap' => $gap,
+        ];
         $state->findings[] = new Finding(
           'count_gap',
           $recent_write ? Severity::Info : Severity::Warning,
-          new TranslatableMarkup('The backend holds fewer documents for this site than the tracker marks as indexed: @current against @indexed, @gap short. Sampling is off, so this check cannot tell missing items from items the index excludes on purpose (unpublished content, for example). Turn sampling on to find out.', [
-            '@indexed' => $tracker->indexed,
-            '@current' => $current,
-            '@gap' => $gap,
-          ]),
+          $sample_size === 0
+            ? new TranslatableMarkup('The backend holds fewer documents for this site than the tracker marks as indexed: @current against @indexed, @gap short. Sampling is off, so this check cannot tell missing items from items the index excludes on purpose (unpublished content, for example). Turn sampling on to find out.', $args)
+            : new TranslatableMarkup("The backend holds fewer documents for this site than the tracker marks as indexed: @current against @indexed, @gap short. This index's tracker keeps no table to sample from, so this check cannot tell missing items from items the index excludes on purpose (unpublished content, for example).", $args),
           ['indexed' => $tracker->indexed, 'current' => $current],
           RepairType::RequeueMissing,
         );

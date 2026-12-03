@@ -428,6 +428,36 @@ class DatabaseBackendCheckTest extends IntegrityKernelTestBase {
   }
 
   /**
+   * A tracker without Search API's tracker table still has its counts compared.
+   *
+   * Sampling reads the tracker table, which only trackers extending
+   * TrackerPluginBase have. For any other tracker the sample cannot be drawn,
+   * and the comparison must fall back to counts instead of being skipped: an
+   * empty backend reported as healthy is the failure this module exists for.
+   */
+  public function testTrackerWithoutTableStillComparesCounts(): void {
+    $index = $this->createIndex('acme_db', [
+      'id' => 'acme_custom_tracker',
+      'name' => 'Acme custom tracker',
+      'tracker_settings' => ['search_api_integrity_test_delegating' => []],
+    ]);
+    $ids = $this->createEntities(20);
+    $this->indexAll($index);
+    $index = $this->reloadIndex('acme_custom_tracker');
+    $this->assertSame(20, (int) $index->getTrackerInstance()->getIndexedItemsCount());
+    $this->assertSame([], $this->codes($this->check($index), Severity::Warning), 'Healthy while the backend holds everything.');
+
+    $this->backendOf($index)->deleteItems($index, array_map(fn (int $id): string => $this->itemId($id), array_slice($ids, 0, 18)));
+    $report = $this->check($index);
+    $this->assertSame(['indexed' => 20, 'current' => 2], $this->finding($report, 'count_gap')->details);
+
+    $this->backendOf($index)->deleteAllIndexItems($index);
+    $report = $this->check($index);
+    $this->assertSame(Severity::Error, $this->finding($report, 'backend_empty')->severity);
+    $this->assertSame(RepairType::Reindex, $this->finding($report, 'backend_empty')->repair);
+  }
+
+  /**
    * An edited item waits for reindexing and is not reported as a problem.
    */
   public function testEntityIsUpdatedNotMissing(): void {

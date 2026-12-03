@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\search_api_integrity\Render;
 
+use Drupal\Component\Utility\Html;
 use Drupal\Core\Datetime\DateFormatterInterface;
 use Drupal\Core\Datetime\FormattedDateDiff;
 use Drupal\Core\Language\LanguageManagerInterface;
@@ -234,16 +235,29 @@ class ReportBuilder {
   }
 
   /**
+   * Whether the delete-hash route can carry a site hash.
+   *
+   * A hash set in settings.php, or written by another program sharing the
+   * core, may hold any characters; the route accepts only these, and
+   * generating its URL for anything else throws. Such a hash is deleted with
+   * Drush, whose command the report shows.
+   */
+  public static function hashFitsRoute(string $hash): bool {
+    return (bool) preg_match('/^[A-Za-z0-9_-]+$/', $hash);
+  }
+
+  /**
    * Returns the URL that performs (or confirms) a finding's repair.
    */
   public function repairUrl(IndexInterface $index, Finding $finding): ?Url {
+    $hash = (string) ($finding->repairArguments['hash'] ?? '');
     return match ($finding->repair) {
       NULL => NULL,
       RepairType::RebuildTracker => Url::fromRoute('entity.search_api_index.rebuild_tracker', ['search_api_index' => $index->id()]),
-      RepairType::DeleteHash => Url::fromRoute('search_api_integrity.delete_hash', [
+      RepairType::DeleteHash => static::hashFitsRoute($hash) ? Url::fromRoute('search_api_integrity.delete_hash', [
         'search_api_index' => $index->id(),
-        'hash' => $finding->repairArguments['hash'] ?? '',
-      ]),
+        'hash' => $hash,
+      ]) : NULL,
       default => Url::fromRoute('search_api_integrity.repair', [
         'search_api_index' => $index->id(),
         'repair' => $finding->repair->value,
@@ -277,7 +291,8 @@ class ReportBuilder {
         $repair['command'] = [
           '#type' => 'html_tag',
           '#tag' => 'code',
-          '#value' => $finding->repair->drushCommand((string) $index->id(), $finding->repairArguments),
+          // The command carries the site hash Solr returned: text, not markup.
+          '#value' => Html::escape($finding->repair->drushCommand((string) $index->id(), $finding->repairArguments)),
           '#attributes' => ['class' => ['search-api-integrity-command']],
         ];
       }
@@ -383,7 +398,7 @@ class ReportBuilder {
         $status = $this->t('Another site (trusted)');
       }
       $action = '';
-      if (isset($stale[$hash]) && $can_repair) {
+      if (isset($stale[$hash]) && $can_repair && static::hashFitsRoute($hash)) {
         $action = [
           'data' => [
             '#type' => 'link',
@@ -396,7 +411,7 @@ class ReportBuilder {
           ],
         ];
       }
-      elseif (isset($active[$hash]) && $can_repair && preg_match('/^[A-Za-z0-9_-]+$/', $hash)) {
+      elseif (isset($active[$hash]) && $can_repair && static::hashFitsRoute($hash)) {
         // Not a repair: the form shows what would go and asks the person to
         // confirm that no live site uses the hash.
         $action = [
@@ -411,7 +426,8 @@ class ReportBuilder {
         ];
       }
       $rows[] = [
-        ['data' => ['#type' => 'html_tag', '#tag' => 'code', '#value' => $hash]],
+        // A value read from the backend: escaped, not just filtered.
+        ['data' => ['#type' => 'html_tag', '#tag' => 'code', '#value' => Html::escape($hash)]],
         $this->formatNumber($info['count']),
         $info['last_written'] !== NULL ? $this->dateFormatter->format($info['last_written'], 'short') : $this->t('Unknown'),
         $status,
@@ -467,7 +483,7 @@ class ReportBuilder {
           '#items' => array_map(static fn (string $id): array => [
             '#type' => 'html_tag',
             '#tag' => 'code',
-            '#value' => $id,
+            '#value' => Html::escape($id),
           ], $ids),
         ];
       }

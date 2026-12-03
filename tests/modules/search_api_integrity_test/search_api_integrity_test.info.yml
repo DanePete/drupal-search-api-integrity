@@ -1,6 +1,6 @@
 name: 'Search API Integrity test'
 type: module
-description: 'Test helpers for Search API Integrity: an in-memory backend, a rejecting processor and an event subscriber.'
+description: 'Test helpers for Search API Integrity: an in-memory backend, a rejecting processor, a tracker without the tracker table and an event subscriber.'
 package: Testing
 core_version_requirement: ^11.3 || ^12
 hidden: true

@@ -213,8 +213,11 @@ final class SearchApiIntegrityCommands extends DrushCommands {
         $facts = $this->repairManager->siteHashFacts($index, $hash);
         if ($facts['may_be_live'] && !$include_recent) {
           // Refuse here rather than after the question: a "yes" to a
-          // question that cannot be honored teaches the wrong habit.
-          $this->repairManager->deleteSiteHash($index, $hash, FALSE);
+          // question that cannot be honored teaches the wrong habit. Never
+          // refuse by calling the delete: it reads the backend again, and a
+          // hash that stopped counting as live meanwhile would be deleted
+          // before anybody was asked.
+          throw RepairManager::liveHashRefusal($hash, $facts['last_written']);
         }
         return (string) $this->formatPlural($facts['count'],
           'Delete 1 document of index @index written under site hash @hash (last written @date) from @endpoint? If another live site shares this core, its documents will be deleted and its search will lose them.',

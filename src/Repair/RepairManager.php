@@ -142,7 +142,7 @@ class RepairManager {
   public function deleteSiteHash(IndexInterface $index, string $hash, bool $include_recent = FALSE): int {
     $facts = $this->siteHashFacts($index, $hash);
     if ($facts['may_be_live'] && !$include_recent) {
-      throw new RepairException(sprintf('Site hash "%s" was written to %s, so another live site may still be using it. Delete it only after making sure no live site shares this core, and say so explicitly (--include-recent with Drush, the confirmation box on the form).', $hash, $facts['last_written'] === NULL ? 'at an unknown time' : 'recently'));
+      throw static::liveHashRefusal($hash, $facts['last_written']);
     }
     $inspector = $this->writableInspector($index);
 
@@ -154,6 +154,22 @@ class RepairManager {
       '@hash' => $hash,
     ]);
     return $deleted;
+  }
+
+  /**
+   * Builds the refusal for a hash another live site may still write to.
+   *
+   * Public so that a prompt can refuse with the same words before asking,
+   * without going through deleteSiteHash(), which reads the backend again
+   * and would delete if the hash had stopped counting as live meanwhile.
+   *
+   * @param string $hash
+   *   The site hash.
+   * @param int|null $last_written
+   *   When its newest document was written, if known.
+   */
+  public static function liveHashRefusal(string $hash, ?int $last_written): RepairException {
+    return new RepairException(sprintf('Site hash "%s" was written to %s, so another live site may still be using it. Delete it only after making sure no live site shares this core, and say so explicitly (--include-recent with Drush, the confirmation box on the form).', $hash, $last_written === NULL ? 'at an unknown time' : 'recently'));
   }
 
   /**

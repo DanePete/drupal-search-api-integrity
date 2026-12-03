@@ -7,6 +7,7 @@ namespace Drupal\Tests\search_api_integrity\Kernel;
 use Drupal\Core\Entity\Sql\SqlEntityStorageInterface;
 use Drupal\search_api\IndexInterface;
 use Drupal\search_api_integrity\Plugin\search_api_integrity\inspector\SolrInspector;
+use Drupal\search_api_integrity\Render\ReportBuilder;
 use Drupal\search_api_integrity\Repair\RepairException;
 use Drupal\search_api_integrity\Repair\RepairManager;
 use Drupal\search_api_integrity\Repair\RepairType;
@@ -15,6 +16,7 @@ use Drupal\search_api_integrity\Solr\LukeFieldComparator;
 use Drupal\search_api_solr\SolrBackendInterface;
 use Drupal\search_api_solr\Utility\Utility as SolrUtility;
 use Drupal\Tests\search_api_integrity\Traits\SolrCollectionTrait;
+use Drupal\Tests\user\Traits\UserCreationTrait;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
@@ -34,6 +36,7 @@ use Symfony\Component\HttpFoundation\Request;
 class SolrBackendCheckTest extends IntegrityKernelTestBase {
 
   use SolrCollectionTrait;
+  use UserCreationTrait;
 
   /**
    * {@inheritdoc}
@@ -547,6 +550,43 @@ class SolrBackendCheckTest extends IntegrityKernelTestBase {
     $this->assertNull($report->getFinding('active_other_hash'), 'Grace 0 turns the guard off.');
     $this->assertSame(1, $this->backendFacts($report)->siteHashes['acme6a']['count']);
     $this->assertSame(1, $this->container()->get(RepairManager::class)->deleteSiteHash($this->reloadIndex(), 'acme6a'));
+  }
+
+  /**
+   * A hash the delete route cannot carry is shown, escaped, without a link.
+   *
+   * A site hash set in settings.php may hold any characters, and another
+   * writer to a shared core may store anything in the hash field. Such a
+   * hash is deleted with Drush only; the Integrity tab must still render,
+   * and show what Solr returned as text, never as markup.
+   */
+  public function testUnusualHashIsShownWithoutLink(): void {
+    $this->createEntities(2);
+    $this->indexAndCommit();
+    $this->addDocumentsUnder('acme.old', 2, 30 * 86400);
+    $this->addDocumentsUnder('<em>acme</em>', 1, 30 * 86400);
+    $this->setUpCurrentUser([], ['administer search_api']);
+    // The report prints dates in the "short" format.
+    $this->installConfig(['system']);
+
+    $index = $this->reloadIndex();
+    $report = $this->check($index);
+    $stale = [];
+    foreach ($report->findings as $finding) {
+      if ($finding->code === 'stale_hash') {
+        $stale[(string) ($finding->repairArguments['hash'] ?? '')] = $finding->repair;
+      }
+    }
+    $this->assertSame(RepairType::DeleteHash, $stale['acme.old'] ?? NULL);
+    $this->assertSame(RepairType::DeleteHash, $stale['<em>acme</em>'] ?? NULL);
+
+    $build = $this->container()->get(ReportBuilder::class)->buildIndexReport($index, $report);
+    $html = (string) $this->container()->get('renderer')->renderInIsolation($build);
+    $this->assertStringContainsString('acme.old', $html);
+    $this->assertStringContainsString('search-api-integrity:repair', $html, 'The Drush command is offered instead.');
+    $this->assertStringNotContainsString('/integrity/delete-hash/acme.old', $html);
+    $this->assertStringNotContainsString('<em>acme</em>', $html, 'A value from Solr is never markup.');
+    $this->assertStringContainsString('&lt;em&gt;acme&lt;/em&gt;', $html);
   }
 
   /**
