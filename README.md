@@ -302,7 +302,8 @@ environment is the one checked.
 unauthorized backend, a blocked schema or Luke request (`schema_unchecked`,
 `luke_unchecked`), datasources that cannot load, a failed check: each is a
 finding with severity warning or error. A report whose severity is only "info"
-is shown as "not everything could be checked", not as an all-clear, and a
+is shown as "not everything could be checked", not as an all-clear (on the
+Integrity tab and in the status report), and a
 stored report older than a few check intervals (a day when scheduled checks
 are off) is not trusted by the status report.
 
@@ -322,7 +323,11 @@ are off) is not trusted by the status report.
   query offsets) and deletes documents whose items no longer load. It deletes
   directly rather than through Search API Solr's `deleteItems()`, which
   silently does nothing for an hour after an `index-parallel` run on an empty
-  index.
+  index. Other backends are asked directly too, not through Search API's
+  server, which queues a delete that fails (or that waits behind an older
+  failing task) and returns as if it had deleted. A delete the backend refuses
+  stops the repair with its error; nothing is counted as deleted that was
+  not.
 
 Each repair takes a per-index lock and invalidates the
 `search_api_list:INDEX` cache tag, as Search API does on its own deletes. It

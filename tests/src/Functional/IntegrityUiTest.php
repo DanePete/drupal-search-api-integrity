@@ -260,7 +260,9 @@ class IntegrityUiTest extends BrowserTestBase {
 
     $this->drupalGet('/admin/reports/status');
     $this->assertSession()->pageTextContains('Search API integrity');
-    $this->assertSession()->pageTextContains('The index agrees with its backend');
+    // An info-only check (the in-memory backend's "limited check") is not
+    // called an agreement there either.
+    $this->assertSession()->pageTextContains($this->uiBackendId === 'search_api_integrity_test_memory' ? 'No problems found, but not everything could be checked for 1 index' : 'The index agrees with its backend');
 
     $this->drupalGet('/admin/config/search/search-api');
     $this->assertSession()->linkExists('Check integrity');

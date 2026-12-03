@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\search_api_integrity\Hook;
 
+use Drupal\Component\Render\PlainTextOutput;
 use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Datetime\DateFormatterInterface;
 use Drupal\Core\Datetime\FormattedDateDiff;
@@ -85,10 +86,11 @@ class SearchApiIntegrityRequirements {
         $reports[$index_id] = $report;
       }
       elseif ($old) {
-        $outdated[] = $this->t('@index (last checked @ago ago)', [
+        // Plain text: the list is escaped once, as a whole, below.
+        $outdated[] = PlainTextOutput::renderFromHtml((string) $this->t('@index (last checked @ago ago)', [
           '@index' => $index->label() ?? $index_id,
           '@ago' => $this->age($old->checkedAt),
-        ]);
+        ]));
       }
       else {
         $unchecked[] = $index->label() ?? $index_id;
@@ -112,7 +114,7 @@ class SearchApiIntegrityRequirements {
     if ($outdated) {
       $severity = Severity::worst([$severity, Severity::Warning]);
       $items[] = $this->t('Not checked recently enough to trust: @indexes. Run <code>drush search-api-integrity:check</code>, turn on scheduled checks in the <a href=":settings">settings</a>, or open the <a href=":url">overview</a>.', [
-        '@indexes' => implode(', ', array_map('strval', $outdated)),
+        '@indexes' => implode(', ', $outdated),
         ':settings' => Url::fromRoute('search_api_integrity.settings')->toString(),
         ':url' => Url::fromRoute('search_api_integrity.overview')->toString(),
       ]);
@@ -125,7 +127,22 @@ class SearchApiIntegrityRequirements {
       ]);
     }
 
-    if (!$troubled && !$unchecked && !$outdated) {
+    // Info is not an all-clear: such a check also says what it could not
+    // look at (a read-only or disabled index, sampling off), as the Integrity
+    // tab does.
+    $noted = array_filter($reports, static fn (IndexReport $report): bool => $report->severity() === Severity::Info);
+    if (!$troubled && !$unchecked && !$outdated && $noted) {
+      foreach ($noted as $index_id => $report) {
+        $items[] = $this->t('<a href=":url">%index</a>: @codes, checked @ago ago.', [
+          ':url' => Url::fromRoute('search_api_integrity.index', ['search_api_index' => $index_id])->toString(),
+          '%index' => $report->indexLabel,
+          '@codes' => implode(', ', array_map(static fn ($finding): string => $finding->code, $report->findingsAtLeast(Severity::Info))),
+          '@ago' => $this->age($report->checkedAt),
+        ]);
+      }
+      $value = $this->formatPlural(count($noted), 'No problems found, but not everything could be checked for 1 index', 'No problems found, but not everything could be checked for @count indexes');
+    }
+    elseif (!$troubled && !$unchecked && !$outdated) {
       $oldest = $reports ? min(array_map(static fn (IndexReport $report): int => $report->checkedAt, $reports)) : 0;
       $value = $this->formatPlural(
         count($reports),

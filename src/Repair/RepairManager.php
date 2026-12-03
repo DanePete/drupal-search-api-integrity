@@ -17,6 +17,7 @@ use Drupal\search_api_integrity\Event\SearchApiIntegrityEvents;
 use Drupal\search_api_integrity\Inspector\BackendFacts;
 use Drupal\search_api_integrity\Inspector\InspectorInterface;
 use Drupal\search_api_integrity\Inspector\InspectorManager;
+use Drupal\search_api_integrity\Plugin\search_api_integrity\inspector\GenericInspector;
 use Drupal\search_api_integrity\Report\ReportStore;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
@@ -269,7 +270,13 @@ class RepairManager {
     }
     $orphans = $page->itemIds ? $this->sampler->findUnloadable($index, $page->itemIds) : [];
     if ($orphans && !$dry_run) {
-      $inspector->deleteItemIds($index, $orphans);
+      try {
+        $inspector->deleteItemIds($index, $orphans);
+      }
+      catch (\Throwable $e) {
+        // A delete that did not happen must never be counted as done.
+        throw new RepairException('The search backend did not delete the orphaned documents of this page, so the repair stopped: ' . GenericInspector::safeMessage($e), 0, $e);
+      }
       // Drop any tracker rows too, so the item is not counted as indexed.
       $index->getTrackerInstanceIfAvailable()?->trackItemsDeleted($orphans);
     }

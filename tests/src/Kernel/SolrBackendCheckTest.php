@@ -251,12 +251,15 @@ class SolrBackendCheckTest extends IntegrityKernelTestBase {
     $this->config('search_api_integrity.settings')->set('trusted_site_hashes', ['live99'])->save();
     $trusted = $this->check($this->index);
     $this->assertSame(Severity::Info, $this->finding($trusted, 'other_site_hash')->severity);
+    // Even with the live-site guard waived, so the trust list alone refuses.
     try {
-      $repair->deleteSiteHash($this->reloadIndex(), 'live99');
+      $repair->deleteSiteHash($this->reloadIndex(), 'live99', TRUE);
       $this->fail('A trusted site hash was accepted for deletion.');
     }
-    catch (RepairException) {
+    catch (RepairException $e) {
+      $this->assertStringContainsString('trusted hashes', $e->getMessage());
     }
+    $this->assertSame(1, $this->solrCount($this->collection, ['+hash:live99']));
 
     $this->assertSame(3, $repair->deleteSiteHash($this->reloadIndex(), 'old000'));
     $this->assertSame(0, $this->solrCount($this->collection, ['+index_id:' . $index_id . ' +hash:old000']));

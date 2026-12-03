@@ -23,7 +23,8 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
  * Stands in for a third-party backend (Elastic, Typesense, …) that this
  * module has no inspector for, so the generic inspector is exercised against
  * real Search API queries. Set state "search_api_integrity_test.unavailable"
- * to make it fail like a server that is down.
+ * to make it fail like a server that is down, or list index IDs in
+ * "search_api_integrity_test.refuse_deletes" to make deletes from them fail.
  */
 #[SearchApiBackend(
   id: 'search_api_integrity_test_memory',
@@ -98,6 +99,10 @@ class MemoryBackend extends BackendPluginBase {
    */
   public function deleteItems(IndexInterface $index, array $item_ids): void {
     $this->failIfDown();
+    // Like a credential that may search an index but not delete from it.
+    if (in_array((string) $index->id(), (array) $this->state->get('search_api_integrity_test.refuse_deletes', []), TRUE)) {
+      throw new SearchApiException('Deleting from this index is not allowed.');
+    }
     $ids = $this->store()->get((string) $index->id(), []);
     foreach ($item_ids as $id) {
       unset($ids[(string) $id]);

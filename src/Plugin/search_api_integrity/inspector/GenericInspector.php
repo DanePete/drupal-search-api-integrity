@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\search_api_integrity\Plugin\search_api_integrity\inspector;
 
+use Drupal\Core\Cache\Cache;
 use Drupal\Core\Plugin\ContainerFactoryPluginInterface;
 use Drupal\Core\Plugin\PluginBase;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
@@ -156,10 +157,21 @@ class GenericInspector extends PluginBase implements InspectorInterface, Contain
 
   /**
    * {@inheritdoc}
+   *
+   * Asks the backend directly. Search API's Server::deleteItems() returns as
+   * if it had deleted when it only queued a task: after a backend error, and
+   * whenever an older task for the server keeps failing. A repair would then
+   * report documents as deleted that are still found, and an offset scan
+   * would read them again.
+   *
+   * @throws \Drupal\search_api\SearchApiException
+   *   When the backend does not delete.
    */
   public function deleteItemIds(IndexInterface $index, array $item_ids): void {
     if ($item_ids && ($server = $index->getServerInstance())) {
-      $server->deleteItems($index, array_values($item_ids));
+      $server->getBackend()->deleteItems($index, array_values($item_ids));
+      // As Server::deleteItems() does after deleting.
+      Cache::invalidateTags(['search_api_list:' . $index->id()]);
     }
   }
 

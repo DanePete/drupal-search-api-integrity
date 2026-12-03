@@ -384,6 +384,41 @@ class StorageAndSurfacesTest extends IntegrityKernelTestBase {
   }
 
   /**
+   * The status report does not call an info-only check an agreement.
+   *
+   * A read-only index is never compared with its backend, so "agrees with
+   * its backend" would claim a check that did not happen.
+   */
+  public function testStatusReportInfoIsNotAnAgreement(): void {
+    $this->reloadIndex()->set('read_only', TRUE)->save();
+    $this->assertSame(['read_only'], $this->codes($this->container()->get(IntegrityChecker::class)->checkAndStore($this->reloadIndex())));
+    $requirements = $this->container()->get('class_resolver')->getInstanceFromDefinition(SearchApiIntegrityRequirements::class);
+    $entry = $requirements->runtime()['search_api_integrity'];
+    $this->assertSame(RequirementSeverity::OK, $entry['severity']);
+    $this->assertStringNotContainsString('agrees', (string) $entry['value']);
+    $this->assertStringContainsString('not everything could be checked', (string) $entry['value']);
+    $description = (string) $this->container()->get('renderer')->renderInIsolation($entry['description']);
+    $this->assertStringContainsString('Acme content', $description);
+    $this->assertStringContainsString('read_only', $description);
+  }
+
+  /**
+   * Index labels in the "not checked recently" list are escaped once.
+   */
+  public function testStaleReportLabelIsEscapedOnce(): void {
+    $this->reloadIndex()->set('name', 'Acme & Northwind <docs>')->save();
+    $report = $this->container()->get(IntegrityChecker::class)->checkAndStore($this->reloadIndex());
+    $this->storeAged($report, $this->container()->get('datetime.time')->getCurrentTime() - 86400 * 2);
+    $this->config('search_api_integrity.settings')->set('status_report_live_limit', 0)->save();
+    $requirements = $this->container()->get('class_resolver')->getInstanceFromDefinition(SearchApiIntegrityRequirements::class);
+    $entry = $requirements->runtime()['search_api_integrity'];
+    $description = (string) $this->container()->get('renderer')->renderInIsolation($entry['description']);
+    $this->assertStringContainsString('Acme &amp; Northwind &lt;docs&gt; (last checked', $description);
+    $this->assertStringNotContainsString('&amp;amp;', $description);
+    $this->assertStringNotContainsString('<docs>', $description);
+  }
+
+  /**
    * Uninstalling also removes a scan claim a killed scan left behind.
    */
   public function testUninstallRemovesScanClaims(): void {
